@@ -3,17 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard PDRB & Remitansi Provinsi 2024</title>
+  <title>Peta & Dashboard PDRB & Remitansi Provinsi 2024</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    #map { height: 480px; width: 100%; border-radius: 0.75rem; z-index: 1; }
+    .info-box {
+      padding: 10px 14px;
+      font: 13px/1.5 system-ui, -apple-system, sans-serif;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      border-radius: 8px;
+      min-width: 210px;
+    }
+    .legend {
+      line-height: 20px;
+      color: #334155;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 10px 12px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      font-size: 12px;
+    }
+    .legend i {
+      width: 16px;
+      height: 16px;
+      float: left;
+      margin-right: 8px;
+      opacity: 0.85;
+      border-radius: 3px;
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
-  <div class="max-w-7xl mx-auto px-4 py-8">
+  <div class="max-w-7xl mx-auto px-4 py-6">
     <!-- Header -->
-    <header class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <header class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
-        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">Dashboard PDRB & Remitansi 2024</h1>
-        <p class="text-sm text-slate-500 mt-1">Perbandingan PDRB Konstan 2024 dan Aliran Remitansi di 38 Provinsi Indonesia (Milyar Rupiah)</p>
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">Peta Sebaran PDRB & Remitansi 2024</h1>
+        <p class="text-sm text-slate-500 mt-1">Dashboard Spasial 38 Provinsi Indonesia — PDRB Konstan 2024 & Aliran Remitansi (Milyar Rupiah)</p>
       </div>
       <div class="flex flex-wrap gap-3">
         <select id="regionFilter" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm shadow-sm">
@@ -26,7 +56,7 @@
           <option value="8">Maluku (81–82)</option>
           <option value="9">Papua (91–97)</option>
         </select>
-        <select id="metricSelect" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm shadow-sm">
+        <select id="metricSelect" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm shadow-sm font-medium">
           <option value="pdrb">PDRB Konstan 2024 (Milyar Rp)</option>
           <option value="remitansi">Remitansi 2024 (Milyar Rp)</option>
           <option value="ratio">Rasio Remitansi / PDRB (%)</option>
@@ -35,34 +65,50 @@
     </header>
 
     <!-- KPI Cards -->
-    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+    <section class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
         <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total PDRB Konstan 2024</p>
-        <p id="kpiPdrb" class="text-2xl font-bold text-blue-600 mt-1">-</p>
+        <p id="kpiPdrb" class="text-xl font-bold text-blue-600 mt-1">-</p>
       </div>
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
         <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Remitansi 2024</p>
-        <p id="kpiRemitansi" class="text-2xl font-bold text-emerald-600 mt-1">-</p>
+        <p id="kpiRemitansi" class="text-xl font-bold text-emerald-600 mt-1">-</p>
       </div>
-      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Provinsi Terpilih</p>
-        <p id="kpiCount" class="text-2xl font-bold text-slate-800 mt-1">-</p>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Provinsi Tertinggi (Indikator)</p>
+        <p id="kpiTop" class="text-xl font-bold text-amber-600 mt-1">-</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Cakupan Provinsi</p>
+        <p id="kpiCount" class="text-xl font-bold text-slate-800 mt-1">-</p>
       </div>
     </section>
 
-    <!-- Chart Section -->
-    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-8">
-      <h2 id="chartTitle" class="text-lg font-semibold text-slate-800 mb-4">Peringkat Provinsi</h2>
-      <div class="relative h-[520px] w-full">
-        <canvas id="mainChart"></canvas>
+    <!-- Interactive Map + Top Ranking Side-by-Side -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+      <!-- Map Card -->
+      <div class="lg:col-span-2 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="mapTitle" class="text-base font-semibold text-slate-800">Peta Tematik Provinsi</h2>
+          <span id="mapStatus" class="text-xs text-slate-400">Memuat batas provinsi...</span>
+        </div>
+        <div id="map"></div>
+      </div>
+
+      <!-- Top 10 Bar Chart -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+        <h2 id="chartTitle" class="text-base font-semibold text-slate-800 mb-3">Peringkat Provinsi</h2>
+        <div class="relative flex-1 min-h-[440px]">
+          <canvas id="mainChart"></canvas>
+        </div>
       </div>
     </section>
 
     <!-- Data Table -->
     <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      <div class="p-4 border-b border-slate-200 flex justify-between items-center">
-        <h2 class="text-lg font-semibold text-slate-800">Tabel Data Provinsi</h2>
-        <input id="searchInput" type="text" placeholder="Cari provinsi..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+      <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+        <h2 class="text-base font-semibold text-slate-800">Tabel Lengkap 38 Provinsi</h2>
+        <input id="searchInput" type="text" placeholder="Cari nama atau kode provinsi..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64" />
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
@@ -123,8 +169,162 @@
       {"code":"97","province":"Papua Pegunungan","pdrb":13798.74,"remitansi":0.00}
     ].map(d => ({ ...d, ratio: d.pdrb > 0 ? (d.remitansi / d.pdrb) * 100 : 0 }));
 
+    const dataByCode = Object.fromEntries(rawData.map(d => [d.code, d]));
+    const normalizeName = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
+    const dataByName = Object.fromEntries(rawData.map(d => [normalizeName(d.province), d]));
+
+    function matchProvince(props) {
+      const possibleCodes = [props.KODE_PROV, props.kode_prov, props.ID_1, props.id, props.code, props.KDPPUM]
+        .map(c => String(c || '').trim().padStart(2, '0'));
+      for (const c of possibleCodes) {
+        if (dataByCode[c]) return dataByCode[c];
+      }
+      const possibleNames = [props.PROVINSI, props.provinsi, props.WADMPR, props.NAME_1, props.name, props.Propinsi];
+      for (const n of possibleNames) {
+        const key = normalizeName(n);
+        if (dataByName[key]) return dataByName[key];
+      }
+      return null;
+    }
+
     const fmt = (n, dec = 2) => n.toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-    let chart;
+
+    // Metric color scales & breaks
+    const metricConfig = {
+      pdrb: {
+        title: 'PDRB Konstan 2024 (Milyar Rp)',
+        grades: [0, 50000, 150000, 300000, 600000, 1500000],
+        colors: ['#eff6ff', '#bfdbfe', '#60a5fa', '#2563eb', '#1d4ed8', '#1e3a8a'],
+        chartColor: '#2563eb',
+        format: v => `Rp ${fmt(v)} M`
+      },
+      remitansi: {
+        title: 'Remitansi 2024 (Milyar Rp)',
+        grades: [0, 1, 25, 100, 400, 1000],
+        colors: ['#ecfdf5', '#a7f3d0', '#34d399', '#059669', '#047857', '#064e3b'],
+        chartColor: '#059669',
+        format: v => `Rp ${fmt(v)} M`
+      },
+      ratio: {
+        title: 'Rasio Remitansi / PDRB (%)',
+        grades: [0, 0.005, 0.02, 0.06, 0.15, 0.30],
+        colors: ['#fffbeb', '#fde68a', '#fbbf24', '#d97706', '#b45309', '#78350f'],
+        chartColor: '#d97706',
+        format: v => `${fmt(v, 4)}%`
+      }
+    };
+
+    function getColor(val, metric) {
+      const { grades, colors } = metricConfig[metric];
+      for (let i = grades.length - 1; i >= 0; i--) {
+        if (val >= grades[i]) return colors[i];
+      }
+      return colors[0];
+    }
+
+    // Initialize Leaflet Map
+    const map = L.map('map').setView([-2.4, 118.0], 5);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 12
+    }).addTo(map);
+
+    let geojsonData = null;
+    let geojsonLayer = null;
+    let chart = null;
+
+    // Hover Info Control
+    const info = L.control({ position: 'topright' });
+    info.onAdd = function () {
+      this._div = L.DomUtil.create('div', 'info-box');
+      this.update();
+      return this._div;
+    };
+    info.update = function (d) {
+      if (!d) {
+        this._div.innerHTML = '<div class="font-semibold text-slate-700">Detail Provinsi</div><div class="text-slate-500 text-xs mt-1">Arahkan kursor ke provinsi pada peta</div>';
+        return;
+      }
+      this._div.innerHTML = `
+        <div class="font-bold text-slate-900 border-b border-slate-200 pb-1 mb-1">[${d.code}] ${d.province}</div>
+        <div class="text-xs text-slate-600">PDRB 2024: <span class="font-semibold text-blue-700">Rp ${fmt(d.pdrb)} M</span></div>
+        <div class="text-xs text-slate-600">Remitansi 2024: <span class="font-semibold text-emerald-700">Rp ${fmt(d.remitansi)} M</span></div>
+        <div class="text-xs text-slate-600">Rasio/PDRB: <span class="font-semibold text-amber-700">${fmt(d.ratio, 4)}%</span></div>
+      `;
+    };
+    info.addTo(map);
+
+    // Legend Control
+    const legend = L.control({ position: 'bottomright' });
+    legend.onAdd = function () {
+      this._div = L.DomUtil.create('div', 'legend');
+      this.update('pdrb');
+      return this._div;
+    };
+    legend.update = function (metric) {
+      const { grades, colors, title } = metricConfig[metric];
+      const dec = metric === 'ratio' ? 2 : 0;
+      let html = `<div class="font-semibold mb-1 text-slate-800">${title}</div>`;
+      for (let i = 0; i < grades.length; i++) {
+        const from = fmt(grades[i], dec);
+        const to = grades[i + 1] !== undefined ? ` &ndash; ${fmt(grades[i + 1], dec)}` : '+';
+        html += `<div><i style="background:${colors[i]}"></i> ${from}${to}</div>`;
+      }
+      this._div.innerHTML = html;
+    };
+    legend.addTo(map);
+
+    function renderMap(filteredCodes, metric) {
+      if (!geojsonData) return;
+      if (geojsonLayer) map.removeLayer(geojsonLayer);
+
+      const allowed = new Set(filteredCodes);
+
+      geojsonLayer = L.geoJSON(geojsonData, {
+        style: feature => {
+          const d = matchProvince(feature.properties || {});
+          const isIncluded = d && allowed.has(d.code);
+          return {
+            fillColor: isIncluded ? getColor(d[metric], metric) : '#e2e8f0',
+            weight: 1.2,
+            opacity: 1,
+            color: '#64748b',
+            fillOpacity: isIncluded ? 0.82 : 0.25
+          };
+        },
+        onEachFeature: (feature, layer) => {
+          const d = matchProvince(feature.properties || {});
+          if (!d) return;
+          layer.on({
+            mouseover: e => {
+              const target = e.target;
+              target.setStyle({ weight: 2.5, color: '#0f172a', fillOpacity: 0.95 });
+              target.bringToFront();
+              info.update(d);
+            },
+            mouseout: e => {
+              geojsonLayer.resetStyle(e.target);
+              info.update();
+            },
+            click: e => {
+              map.fitBounds(e.target.getBounds(), { maxZoom: 7 });
+              info.update(d);
+            }
+          });
+        }
+      }).addTo(map);
+
+      if (filteredCodes.length < 38 && geojsonLayer.getBounds().isValid()) {
+        const activeBounds = L.latLngBounds([]);
+        geojsonLayer.eachLayer(l => {
+          const d = matchProvince(l.feature.properties || {});
+          if (d && allowed.has(d.code)) activeBounds.extend(l.getBounds());
+        });
+        if (activeBounds.isValid()) map.fitBounds(activeBounds, { padding: [20, 20], maxZoom: 7 });
+      } else {
+        map.setView([-2.4, 118.0], 5);
+      }
+    }
 
     function updateDashboard() {
       const region = document.getElementById('regionFilter').value;
@@ -132,40 +332,39 @@
       const query = document.getElementById('searchInput').value.toLowerCase();
 
       const filtered = rawData.filter(d => {
-        const matchRegion = region === 'ALL' || (region === '1' ? ['1','2'].includes(d.code[0]) : d.code[0] === region);
+        const matchRegion = region === 'ALL' || (region === '1' ? ['1', '2'].includes(d.code[0]) : d.code[0] === region);
         const matchQuery = d.province.toLowerCase().includes(query) || d.code.includes(query);
         return matchRegion && matchQuery;
       });
 
+      const sorted = [...filtered].sort((a, b) => b[metric] - a[metric]);
       const totalPdrb = filtered.reduce((acc, d) => acc + d.pdrb, 0);
       const totalRem = filtered.reduce((acc, d) => acc + d.remitansi, 0);
 
       document.getElementById('kpiPdrb').textContent = `Rp ${fmt(totalPdrb)} M`;
       document.getElementById('kpiRemitansi').textContent = `Rp ${fmt(totalRem)} M`;
+      document.getElementById('kpiTop').textContent = sorted.length ? `${sorted[0].province}` : '-';
       document.getElementById('kpiCount').textContent = `${filtered.length} Provinsi`;
 
-      const sorted = [...filtered].sort((a, b) => b[metric] - a[metric]);
-      const labels = sorted.map(d => d.province);
-      const values = sorted.map(d => d[metric]);
+      const cfg = metricConfig[metric];
+      document.getElementById('mapTitle').textContent = `Peta Sebaran: ${cfg.title}`;
+      document.getElementById('chartTitle').textContent = `Top ${Math.min(12, sorted.length)} Provinsi (${cfg.title})`;
+      legend.update(metric);
 
-      const titles = {
-        pdrb: 'PDRB Konstan 2024 per Provinsi (Milyar Rupiah)',
-        remitansi: 'Remitansi 2024 per Provinsi (Milyar Rupiah)',
-        ratio: 'Kontribusi Remitansi terhadap PDRB 2024 (%)'
-      };
-      const colors = { pdrb: '#2563eb', remitansi: '#059669', ratio: '#d97706' };
+      // Update Map
+      renderMap(filtered.map(d => d.code), metric);
 
-      document.getElementById('chartTitle').textContent = titles[metric];
-
+      // Update Top 12 Chart
+      const topSlice = sorted.slice(0, 12);
       if (chart) chart.destroy();
       chart = new Chart(document.getElementById('mainChart'), {
         type: 'bar',
         data: {
-          labels,
+          labels: topSlice.map(d => d.province),
           datasets: [{
-            label: titles[metric],
-            data: values,
-            backgroundColor: colors[metric],
+            label: cfg.title,
+            data: topSlice.map(d => d[metric]),
+            backgroundColor: cfg.chartColor,
             borderRadius: 4
           }]
         },
@@ -178,6 +377,7 @@
         }
       });
 
+      // Update Table
       document.getElementById('tableBody').innerHTML = sorted.map(d => `
         <tr class="hover:bg-slate-50">
           <td class="px-4 py-2.5 font-mono text-xs text-slate-500">${d.code}</td>
@@ -189,9 +389,36 @@
       `).join('');
     }
 
+    // Load 38-Province Indonesia GeoJSON
+    const geojsonUrls = [
+      'https://raw.githubusercontent.com/ardian28/GeoJson-Indonesia-38-Provinsi/main/Provinsi/38%20Provinsi%20Indonesia%20-%20Provinsi.json',
+      'https://raw.githubusercontent.com/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces/main/GeoJSON/indonesia-38-provinces.geojson'
+    ];
+
+    async function loadBoundary() {
+      const statusEl = document.getElementById('mapStatus');
+      for (const url of geojsonUrls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          geojsonData = await res.json();
+          statusEl.textContent = '38 Provinsi Aktif';
+          statusEl.className = 'text-xs text-emerald-600 font-medium';
+          updateDashboard();
+          return;
+        } catch (err) {
+          console.warn('Fallback GeoJSON:', url, err);
+        }
+      }
+      statusEl.textContent = 'Gagal memuat batas peta (periksa koneksi)';
+      statusEl.className = 'text-xs text-red-500';
+    }
+
     ['regionFilter', 'metricSelect'].forEach(id => document.getElementById(id).addEventListener('change', updateDashboard));
     document.getElementById('searchInput').addEventListener('input', updateDashboard);
+
     updateDashboard();
+    loadBoundary();
   </script>
 </body>
 </html>
