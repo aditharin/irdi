@@ -1,20 +1,36 @@
 const fmt = (num, dec = 2) =>
   Number(num).toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
-// Hitung total nasional & peringkat tiap indikator
-const TOTAL_PDRB = PROVINCE_DATA.reduce((s, d) => s + d.pdrb, 0);
-const TOTAL_REM = PROVINCE_DATA.reduce((s, d) => s + d.remitansi, 0);
+let activeData = [];
+let TOTAL_PDRB = 0;
+let TOTAL_REM = 0;
+let rankMap = { pdrb: {}, remitansi: {}, ratio: {} };
+let dataByCode = {};
+let dataByName = {};
 
-const rankMap = { pdrb: {}, remitansi: {}, ratio: {} };
-['pdrb', 'remitansi', 'ratio'].forEach(key => {
-  [...PROVINCE_DATA]
-    .sort((a, b) => b[key] - a[key])
-    .forEach((d, idx) => { rankMap[key][d.code] = idx + 1; });
-});
-
-const dataByCode = Object.fromEntries(PROVINCE_DATA.map(d => [d.code, d]));
 const normName = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
-const dataByName = Object.fromEntries(PROVINCE_DATA.map(d => [normName(d.province), d]));
+
+function rebuildDataIndex(dataset) {
+  activeData = dataset.map(item => ({
+    ...item,
+    ratio: item.pdrb > 0 ? (item.remitansi / item.pdrb) * 100 : 0
+  }));
+
+  TOTAL_PDRB = activeData.reduce((s, d) => s + d.pdrb, 0);
+  TOTAL_REM = activeData.reduce((s, d) => s + d.remitansi, 0);
+
+  rankMap = { pdrb: {}, remitansi: {}, ratio: {} };
+  ['pdrb', 'remitansi', 'ratio'].forEach(key => {
+    [...activeData]
+      .sort((a, b) => b[key] - a[key])
+      .forEach((d, idx) => { rankMap[key][d.code] = idx + 1; });
+  });
+
+  dataByCode = Object.fromEntries(activeData.map(d => [d.code, d]));
+  dataByName = Object.fromEntries(activeData.map(d => [normName(d.province), d]));
+}
+
+rebuildDataIndex(FALLBACK_PROVINCE_DATA);
 
 function matchProvince(props) {
   const codes = [props.KODE_PROV, props.kode_prov, props.ID_1, props.id, props.code, props.KDPPUM]
@@ -64,15 +80,13 @@ function getColor(val, metricKey) {
   return colors[0];
 }
 
-// State Aplikasi
 let currentMetric = 'pdrb';
-let selectedCode = '35'; // Default: Jawa Timur
+let selectedCode = '35';
 let is3D = true;
 let rawGeojson = null;
 let hoveredId = null;
 let detailChart = null;
 
-// Inisialisasi Peta 3D MapLibre (Esri Light Gray tanpa API Key)
 const INITIAL_CAMERA = { center: [118.0, -2.5], zoom: 4.35, pitch: 48, bearing: -8 };
 const map = new maplibregl.Map({
   container: 'map',
@@ -93,7 +107,6 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 
-// Render Kartu Nasional & Top 5 di Kolom Kiri
 function renderSidebar() {
   document.getElementById('natPdrb').textContent = `Rp ${fmt(TOTAL_PDRB)} M`;
   document.getElementById('natRemitansi').textContent = `Rp ${fmt(TOTAL_REM)} M`;
@@ -102,30 +115,29 @@ function renderSidebar() {
   document.getElementById('top5Title').textContent = `Top 5 Provinsi · ${m.label}`;
   document.getElementById('dioramaSubtitle').textContent = `Diorama · 2024 · ${m.label}`;
 
-  const top5 = [...PROVINCE_DATA]
+  const top5 = [...activeData]
     .sort((a, b) => b[currentMetric] - a[currentMetric])
     .slice(0, 5);
 
   document.getElementById('top5List').innerHTML = top5.map((d, i) => `
     <li onclick="selectProvince('${d.code}')"
-        class="cursor-pointer flex items-center justify-between p-2.5 rounded-xl border transition ${
+        class="cursor-pointer flex items-center justify-between p-2 rounded-lg border transition ${
           d.code === selectedCode ? 'bg-blue-50/80 border-blue-300' : 'bg-slate-50/70 border-slate-200/70 hover:bg-slate-100'
         }">
-      <div class="flex items-center gap-2.5">
-        <span class="w-5 h-5 rounded-full bg-slate-800 text-white text-[11px] font-bold flex items-center justify-center">
+      <div class="flex items-center gap-2">
+        <span class="w-4 h-4 rounded-full bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center">
           ${i + 1}
         </span>
         <div>
-          <p class="text-xs font-bold text-slate-800">${d.province}</p>
-          <p class="text-[11px] text-slate-500">Pangsa PDRB: ${fmt((d.pdrb / TOTAL_PDRB) * 100, 2)}%</p>
+          <p class="text-[11px] font-bold text-slate-800 leading-tight">${d.province}</p>
+          <p class="text-[10px] text-slate-500">Pangsa PDRB: ${fmt((d.pdrb / TOTAL_PDRB) * 100, 2)}%</p>
         </div>
       </div>
-      <span class="text-xs font-bold text-slate-900">${m.formatVal(d[currentMetric])}</span>
+      <span class="text-[11px] font-bold text-slate-900">${m.formatVal(d[currentMetric])}</span>
     </li>
   `).join('');
 }
 
-// Render Legenda Peta
 function renderLegend() {
   const { grades, colors, label } = METRICS[currentMetric];
   const dec = currentMetric === 'ratio' ? 2 : 0;
@@ -133,7 +145,7 @@ function renderLegend() {
   for (let i = 0; i < grades.length; i++) {
     const start = fmt(grades[i], dec);
     const end = grades[i + 1] !== undefined ? ` – ${fmt(grades[i + 1], dec)}` : '+';
-    html += `<div class="flex items-center gap-2">
+    html += `<div class="flex items-center gap-1.5">
       <span class="w-3 h-3 rounded-sm inline-block" style="background:${colors[i]}"></span>
       <span>${start}${end}</span>
     </div>`;
@@ -141,39 +153,37 @@ function renderLegend() {
   document.getElementById('legendBox').innerHTML = html;
 }
 
-// Render Panel Rincian Provinsi di Bawah Peta
 function selectProvince(code) {
   selectedCode = code;
   const d = dataByCode[code];
   if (!d) return;
 
-  const pdrbShare = (d.pdrb / TOTAL_PDRB) * 100;
-  const remShare = (d.remitansi / TOTAL_REM) * 100;
+  const pdrbShare = TOTAL_PDRB > 0 ? (d.pdrb / TOTAL_PDRB) * 100 : 0;
+  const remShare = TOTAL_REM > 0 ? (d.remitansi / TOTAL_REM) * 100 : 0;
 
   document.getElementById('detailTitle').textContent = `${d.province} (Kode BPS: ${d.code})`;
-  document.getElementById('detPdrb').textContent = `Rp ${fmt(d.pdrb)} Milyar`;
-  document.getElementById('detPdrbShare').textContent = `Kontribusi ${fmt(pdrbShare, 2)}% dari PDRB Nasional (Peringkat #${rankMap.pdrb[code]})`;
+  document.getElementById('detPdrb').textContent = `Rp ${fmt(d.pdrb)} M`;
+  document.getElementById('detPdrbShare').textContent = `${fmt(pdrbShare, 2)}% dari Nasional (Peringkat #${rankMap.pdrb[code]})`;
 
-  document.getElementById('detRem').textContent = `Rp ${fmt(d.remitansi)} Milyar`;
-  document.getElementById('detRemShare').textContent = `Kontribusi ${fmt(remShare, 2)}% dari Remitansi Nasional (Peringkat #${rankMap.remitansi[code]})`;
+  document.getElementById('detRem').textContent = `Rp ${fmt(d.remitansi)} M`;
+  document.getElementById('detRemShare').textContent = `${fmt(remShare, 2)}% dari Nasional (Peringkat #${rankMap.remitansi[code]})`;
 
   document.getElementById('detRatio').textContent = `${fmt(d.ratio, 4)}%`;
-  document.getElementById('detRankSummary').textContent = `Peringkat Rasio #${rankMap.ratio[code]} dari 38 Provinsi`;
+  document.getElementById('detRankSummary').textContent = `Peringkat Rasio #${rankMap.ratio[code]} dari ${activeData.length} Provinsi`;
 
   renderSidebar();
 
-  // Grafik Perbandingan Kontribusi Provinsi (%) terhadap Nasional
   if (detailChart) detailChart.destroy();
   detailChart = new Chart(document.getElementById('detailChart'), {
     type: 'bar',
     data: {
-      labels: ['Pangsa PDRB terhadap Nasional (%)', 'Pangsa Remitansi terhadap Nasional (%)'],
+      labels: ['Pangsa PDRB (%)', 'Pangsa Remitansi (%)'],
       datasets: [{
         label: d.province,
         data: [Number(pdrbShare.toFixed(2)), Number(remShare.toFixed(2))],
         backgroundColor: ['#2563eb', '#059669'],
-        borderRadius: 6,
-        barThickness: 28
+        borderRadius: 5,
+        barThickness: 22
       }]
     },
     options: {
@@ -181,12 +191,11 @@ function selectProvince(code) {
       responsive: true,
       maintainAspectRatio: false,
       plugins: { legend: { display: false } },
-      scales: { x: { beginAtZero: true, title: { display: true, text: 'Persentase terhadap Total Nasional (%)' } } }
+      scales: { x: { beginAtZero: true } }
     }
   });
 }
 
-// Bangun GeoJSON dengan Properti Tinggi Ekstrusi & Warna
 function buildGeoJSON() {
   const scale = METRICS[currentMetric].heightFactor;
   return {
@@ -245,7 +254,6 @@ function updateMapLayer() {
       paint: { 'line-color': '#475569', 'line-width': 0.9, 'line-opacity': 0.6 }
     });
 
-    // Interaksi Hover
     map.on('mousemove', 'prov-extrusion', e => {
       if (!e.features.length) return;
       map.getCanvas().style.cursor = 'pointer';
@@ -260,7 +268,7 @@ function updateMapLayer() {
       tip.classList.remove('hidden');
       document.getElementById('ttName').textContent = `[${p.code}] ${p.province}`;
       document.getElementById('ttMetric').textContent = `${m.label}: ${m.formatVal(p[currentMetric])}`;
-      document.getElementById('ttRank').textContent = `Peringkat Nasional: #${rankMap[currentMetric][p.code] || '-'} dari 38 Provinsi`;
+      document.getElementById('ttRank').textContent = `Peringkat Nasional: #${rankMap[currentMetric][p.code] || '-'} dari ${activeData.length} Provinsi`;
     });
 
     map.on('mouseleave', 'prov-extrusion', () => {
@@ -270,7 +278,6 @@ function updateMapLayer() {
       document.getElementById('hoverTooltip').classList.add('hidden');
     });
 
-    // Interaksi Click -> Buka Rincian Provinsi
     map.on('click', 'prov-extrusion', e => {
       if (!e.features.length) return;
       const code = e.features[0].properties.code;
@@ -279,7 +286,6 @@ function updateMapLayer() {
   }
 }
 
-// Event Listener Tombol & Dropdown
 document.getElementById('metricSelect').addEventListener('change', e => {
   currentMetric = e.target.value;
   renderSidebar();
@@ -289,16 +295,16 @@ document.getElementById('metricSelect').addEventListener('change', e => {
 
 document.getElementById('mode3dBtn').addEventListener('click', () => {
   is3D = true;
-  document.getElementById('mode3dBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition';
-  document.getElementById('mode2dBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+  document.getElementById('mode3dBtn').className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition';
+  document.getElementById('mode2dBtn').className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
   map.easeTo({ pitch: 48, bearing: -8, duration: 700 });
   if (map.getLayer('prov-extrusion')) map.setPaintProperty('prov-extrusion', 'fill-extrusion-height', ['get', 'height']);
 });
 
 document.getElementById('mode2dBtn').addEventListener('click', () => {
   is3D = false;
-  document.getElementById('mode2dBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition';
-  document.getElementById('mode3dBtn').className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+  document.getElementById('mode2dBtn').className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition';
+  document.getElementById('mode3dBtn').className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
   map.easeTo({ pitch: 0, bearing: 0, duration: 700 });
   if (map.getLayer('prov-extrusion')) map.setPaintProperty('prov-extrusion', 'fill-extrusion-height', 0);
 });
@@ -307,32 +313,44 @@ document.getElementById('resetCamBtn').addEventListener('click', () => {
   map.easeTo({ ...INITIAL_CAMERA, duration: 800 });
 });
 
-// Muat GeoJSON 38 Provinsi Indonesia saat Peta Siap
+async function initDashboard() {
+  renderSidebar();
+  renderLegend();
+  selectProvince(selectedCode);
+
+  const { records, source, reason } = await loadProvinceDataFromCSV();
+  rebuildDataIndex(records);
+  renderSidebar();
+  renderLegend();
+  selectProvince(dataByCode[selectedCode] ? selectedCode : records[0].code);
+
+  const badge = document.getElementById('loadingBadge');
+  badge.textContent = source === 'csv'
+    ? `Terhubung ke data.csv (${records.length} Provinsi)`
+    : `Mode Cadangan (${reason || 'Gagal memuat data.csv'})`;
+
+  updateMapLayer();
+}
+
 map.on('load', async () => {
   const urls = [
     'https://raw.githubusercontent.com/ardian28/GeoJson-Indonesia-38-Provinsi/main/Provinsi/38%20Provinsi%20Indonesia%20-%20Provinsi.json',
     'https://raw.githubusercontent.com/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces/main/GeoJSON/indonesia-38-provinces.geojson'
   ];
-  const badge = document.getElementById('loadingBadge');
   for (const url of urls) {
     try {
       const res = await fetch(url);
       if (!res.ok) continue;
       rawGeojson = await res.json();
-      badge.textContent = '38 Provinsi Aktif (Klik kanan + seret untuk memutar 3D)';
       updateMapLayer();
       return;
     } catch (err) {
       console.warn('Mencoba sumber GeoJSON cadangan...', err);
     }
   }
-  badge.textContent = 'Gagal memuat batas provinsi';
+  document.getElementById('loadingBadge').textContent = 'Gagal memuat batas provinsi';
 });
 
+initDashboard();
 window.addEventListener('resize', () => map.resize());
 setTimeout(() => map.resize(), 150);
-
-// Inisialisasi Awal
-renderSidebar();
-renderLegend();
-selectProvince('35');
