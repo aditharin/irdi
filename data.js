@@ -1,7 +1,5 @@
-// Nama file CSV di folder utama (root) repositori yang sama dengan index.html
 const LOCAL_CSV_FILE = './data.csv';
 
-// Data cadangan (fallback) jika ./data.csv belum diunggah atau dibuka langsung via file://
 const FALLBACK_PROVINCE_DATA = [
   { code: "11", province: "Aceh", pdrb: 153780.49, remitansi: 86.16 },
   { code: "12", province: "Sumatera Utara", pdrb: 632534.73, remitansi: 224.92 },
@@ -43,7 +41,6 @@ const FALLBACK_PROVINCE_DATA = [
   { code: "97", province: "Papua Pegunungan", pdrb: 13798.74, remitansi: 0.00 }
 ];
 
-// Deteksi otomatis delimiter CSV (koma ',' atau titik koma ';' dari Excel Indonesia)
 function detectCSVDelimiter(firstLine) {
   const semicolons = (firstLine.match(/;/g) || []).length;
   const commas = (firstLine.match(/,/g) || []).length;
@@ -51,7 +48,7 @@ function detectCSVDelimiter(firstLine) {
 }
 
 function parseCSVText(text) {
-  const cleanText = text.replace(/^\uFEFF/, ''); // Hapus BOM UTF-8 dari Excel jika ada
+  const cleanText = text.replace(/^\uFEFF/, '');
   const firstLine = cleanText.split(/\r?\n/)[0] || '';
   const delimiter = detectCSVDelimiter(firstLine);
 
@@ -88,23 +85,29 @@ function parseLocalizedNumber(raw) {
   if (typeof raw === 'number') return raw;
   let s = String(raw || '').replace(/Rp|\s/gi, '').trim();
   if (!s) return 0;
+
   if (s.includes(',') && s.includes('.')) {
     s = s.lastIndexOf(',') > s.lastIndexOf('.')
       ? s.replace(/\./g, '').replace(',', '.')
       : s.replace(/,/g, '');
+  } else if ((s.match(/\./g) || []).length > 1) {
+    // Contoh: "2.428.655.069.000" -> semua titik adalah pemisah ribuan
+    s = s.replace(/\./g, '');
+  } else if ((s.match(/,/g) || []).length > 1) {
+    // Contoh: "2,428,655,069,000" -> semua koma adalah pemisah ribuan
+    s = s.replace(/,/g, '');
   } else if (s.includes(',')) {
     s = s.replace(',', '.');
   }
+
   const num = parseFloat(s);
   return Number.isFinite(num) ? num : 0;
 }
 
-// Fungsi utama yang dipanggil oleh app.js untuk mengambil ./data.csv
 async function loadProvinceDataFromCSV() {
   try {
-    // Tambahkan query timestamp agar browser selalu mengambil data.csv terbaru setelah di-update
     const response = await fetch(`${LOCAL_CSV_FILE}?v=${Date.now()}`, { cache: 'no-store' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw new Error(`File data.csv tidak ditemukan (HTTP ${response.status})`);
 
     const csvText = await response.text();
     const rows = parseCSVText(csvText);
@@ -117,7 +120,7 @@ async function loadProvinceDataFromCSV() {
     const idxRem = headers.findIndex(h => h.includes('remit'));
 
     if (idxCode === -1 || idxProv === -1 || idxPdrb === -1 || idxRem === -1) {
-      throw new Error('Header CSV harus memuat kolom Code, Province, PDRB, dan Remitansi');
+      throw new Error(`Nama kolom CSV tidak sesuai (${rows[0].join(', ')})`);
     }
 
     const remHeaderIsMilyar = headers[idxRem].includes('milyar');
@@ -128,7 +131,6 @@ async function loadProvinceDataFromCSV() {
       const pdrb = parseLocalizedNumber(r[idxPdrb]);
       let remitansi = parseLocalizedNumber(r[idxRem]);
 
-      // Konversi otomatis jika nilai remitansi masih dalam satuan Rupiah penuh
       if (!remHeaderIsMilyar && remitansi > 1e6) {
         remitansi = remitansi / 1e9;
       }
@@ -136,11 +138,11 @@ async function loadProvinceDataFromCSV() {
       return { code, province, pdrb, remitansi };
     }).filter(d => d.code !== '00' && d.province !== '');
 
-    if (records.length === 0) throw new Error('Tidak ada baris valid di data.csv');
+    if (records.length === 0) throw new Error('Tidak ada baris data valid di data.csv');
 
-    return { records, source: 'csv' };
+    return { records, source: 'csv', reason: '' };
   } catch (err) {
-    console.warn('Membaca data cadangan karena ./data.csv tidak dapat diakses:', err.message);
-    return { records: FALLBACK_PROVINCE_DATA, source: 'fallback' };
+    console.warn('Gagal membaca ./data.csv:', err.message);
+    return { records: FALLBACK_PROVINCE_DATA, source: 'fallback', reason: err.message };
   }
 }
