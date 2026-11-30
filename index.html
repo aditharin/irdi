@@ -3,38 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peta & Dashboard PDRB & Remitansi Provinsi 2024</title>
+  <title>Peta 3D & Dashboard PDRB & Remitansi Provinsi 2024</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <style>
-    #map { height: 480px; width: 100%; border-radius: 0.75rem; z-index: 1; }
-    .info-box {
-      padding: 10px 14px;
-      font: 13px/1.5 system-ui, -apple-system, sans-serif;
-      background: rgba(255, 255, 255, 0.95);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-      border-radius: 8px;
-      min-width: 210px;
-    }
-    .legend {
-      line-height: 20px;
-      color: #334155;
-      background: rgba(255, 255, 255, 0.95);
-      padding: 10px 12px;
-      border-radius: 8px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-      font-size: 12px;
-    }
-    .legend i {
-      width: 16px;
-      height: 16px;
-      float: left;
-      margin-right: 8px;
-      opacity: 0.85;
-      border-radius: 3px;
-    }
+    #map { height: 520px; width: 100%; border-radius: 0.75rem; overflow: hidden; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
@@ -42,8 +17,8 @@
     <!-- Header -->
     <header class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
       <div>
-        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">Peta Sebaran PDRB & Remitansi 2024</h1>
-        <p class="text-sm text-slate-500 mt-1">Dashboard Spasial 38 Provinsi Indonesia — PDRB Konstan 2024 & Aliran Remitansi (Milyar Rupiah)</p>
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">Peta 3D Sebaran PDRB & Remitansi 2024</h1>
+        <p class="text-sm text-slate-500 mt-1">Visualisasi Ekstrusi 3D 38 Provinsi Indonesia — Klik kanan + seret pada peta untuk memutar & memiringkan sudut pandang</p>
       </div>
       <div class="flex flex-wrap gap-3">
         <select id="regionFilter" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm shadow-sm">
@@ -84,21 +59,41 @@
       </div>
     </section>
 
-    <!-- Interactive Map + Top Ranking Side-by-Side -->
+    <!-- 3D Map + Top Ranking Side-by-Side -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-      <!-- Map Card -->
-      <div class="lg:col-span-2 bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <div class="flex items-center justify-between mb-3">
-          <h2 id="mapTitle" class="text-base font-semibold text-slate-800">Peta Tematik Provinsi</h2>
-          <span id="mapStatus" class="text-xs text-slate-400">Memuat batas provinsi...</span>
+      <!-- 3D Map Card -->
+      <div class="lg:col-span-2 bg-white p-4 rounded-xl shadow-sm border border-slate-200 relative">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 id="mapTitle" class="text-base font-semibold text-slate-800">Peta 3D Tematik Provinsi</h2>
+          <div class="flex items-center gap-2">
+            <button id="toggle3dBtn" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition">
+              Sudut 2D Atas
+            </button>
+            <button id="resetViewBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg transition">
+              Reset Kamera
+            </button>
+            <span id="mapStatus" class="text-xs text-slate-400">Memuat 3D...</span>
+          </div>
         </div>
-        <div id="map"></div>
+
+        <div class="relative">
+          <div id="map"></div>
+
+          <!-- Floating Hover Info Card -->
+          <div id="hoverCard" class="absolute top-3 left-3 bg-white/95 backdrop-blur-sm p-3.5 rounded-lg shadow-md border border-slate-200 min-w-[225px] pointer-events-none">
+            <div class="font-semibold text-slate-700 text-sm">Detail Provinsi (3D)</div>
+            <div class="text-slate-500 text-xs mt-1">Arahkan kursor ke pilar provinsi</div>
+          </div>
+
+          <!-- Floating Legend -->
+          <div id="mapLegend" class="absolute bottom-8 right-3 bg-white/95 backdrop-blur-sm p-3 rounded-lg shadow-md border border-slate-200 text-xs leading-5"></div>
+        </div>
       </div>
 
-      <!-- Top 10 Bar Chart -->
+      <!-- Top 12 Bar Chart -->
       <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col">
         <h2 id="chartTitle" class="text-base font-semibold text-slate-800 mb-3">Peringkat Provinsi</h2>
-        <div class="relative flex-1 min-h-[440px]">
+        <div class="relative flex-1 min-h-[460px]">
           <canvas id="mainChart"></canvas>
         </div>
       </div>
@@ -121,304 +116,4 @@
               <th class="px-4 py-3 text-right">Remitansi / PDRB (%)</th>
             </tr>
           </thead>
-          <tbody id="tableBody" class="divide-y divide-slate-200"></tbody>
-        </table>
-      </div>
-    </section>
-  </div>
-
-  <script>
-    const rawData = [
-      {"code":"11","province":"Aceh","pdrb":153780.49,"remitansi":86.16},
-      {"code":"12","province":"Sumatera Utara","pdrb":632534.73,"remitansi":224.92},
-      {"code":"13","province":"Sumatera Barat","pdrb":199419.96,"remitansi":26.48},
-      {"code":"14","province":"Riau","pdrb":571233.59,"remitansi":32.83},
-      {"code":"15","province":"Jambi","pdrb":176868.44,"remitansi":83.50},
-      {"code":"16","province":"Sumatera Selatan","pdrb":379119.63,"remitansi":32.97},
-      {"code":"17","province":"Bengkulu","pdrb":54454.65,"remitansi":27.32},
-      {"code":"18","province":"Lampung","pdrb":281557.23,"remitansi":480.61},
-      {"code":"19","province":"Kepulauan Bangka Belitung","pdrb":60801.88,"remitansi":0.97},
-      {"code":"21","province":"Kepulauan Riau","pdrb":209939.07,"remitansi":38.85},
-      {"code":"31","province":"DKI Jakarta","pdrb":2151198.76,"remitansi":19.16},
-      {"code":"32","province":"Jawa Barat","pdrb":1752124.20,"remitansi":1154.02},
-      {"code":"33","province":"Jawa Tengah","pdrb":1156998.88,"remitansi":1411.87},
-      {"code":"34","province":"DI Yogyakarta","pdrb":124590.45,"remitansi":13.82},
-      {"code":"35","province":"Jawa Timur","pdrb":1935810.15,"remitansi":2428.66},
-      {"code":"36","province":"Banten","pdrb":531735.25,"remitansi":76.10},
-      {"code":"51","province":"Bali","pdrb":168198.68,"remitansi":408.39},
-      {"code":"52","province":"Nusa Tenggara Barat","pdrb":109415.25,"remitansi":606.66},
-      {"code":"53","province":"Nusa Tenggara Timur","pdrb":78161.59,"remitansi":259.65},
-      {"code":"61","province":"Kalimantan Barat","pdrb":162574.47,"remitansi":144.41},
-      {"code":"62","province":"Kalimantan Tengah","pdrb":118682.32,"remitansi":0.00},
-      {"code":"63","province":"Kalimantan Selatan","pdrb":156769.94,"remitansi":9.07},
-      {"code":"64","province":"Kalimantan Timur","pdrb":570824.01,"remitansi":0.92},
-      {"code":"65","province":"Kalimantan Utara","pdrb":73134.41,"remitansi":6.97},
-      {"code":"71","province":"Sulawesi Utara","pdrb":107575.01,"remitansi":44.33},
-      {"code":"72","province":"Sulawesi Tengah","pdrb":212281.54,"remitansi":8.26},
-      {"code":"73","province":"Sulawesi Selatan","pdrb":396141.74,"remitansi":237.35},
-      {"code":"74","province":"Sulawesi Tenggara","pdrb":113989.49,"remitansi":23.43},
-      {"code":"75","province":"Gorontalo","pdrb":32951.94,"remitansi":0.00},
-      {"code":"76","province":"Sulawesi Barat","pdrb":37087.42,"remitansi":22.82},
-      {"code":"81","province":"Maluku","pdrb":37210.06,"remitansi":3.00},
-      {"code":"82","province":"Maluku Utara","pdrb":55740.95,"remitansi":0.00},
-      {"code":"91","province":"Papua Barat","pdrb":49486.23,"remitansi":0.00},
-      {"code":"92","province":"Papua Barat Daya","pdrb":24873.72,"remitansi":0.10},
-      {"code":"94","province":"Papua","pdrb":51587.16,"remitansi":0.00},
-      {"code":"95","province":"Papua Selatan","pdrb":19061.51,"remitansi":0.00},
-      {"code":"96","province":"Papua Tengah","pdrb":105472.48,"remitansi":0.00},
-      {"code":"97","province":"Papua Pegunungan","pdrb":13798.74,"remitansi":0.00}
-    ].map(d => ({ ...d, ratio: d.pdrb > 0 ? (d.remitansi / d.pdrb) * 100 : 0 }));
-
-    const dataByCode = Object.fromEntries(rawData.map(d => [d.code, d]));
-    const normalizeName = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
-    const dataByName = Object.fromEntries(rawData.map(d => [normalizeName(d.province), d]));
-
-    function matchProvince(props) {
-      const possibleCodes = [props.KODE_PROV, props.kode_prov, props.ID_1, props.id, props.code, props.KDPPUM]
-        .map(c => String(c || '').trim().padStart(2, '0'));
-      for (const c of possibleCodes) {
-        if (dataByCode[c]) return dataByCode[c];
-      }
-      const possibleNames = [props.PROVINSI, props.provinsi, props.WADMPR, props.NAME_1, props.name, props.Propinsi];
-      for (const n of possibleNames) {
-        const key = normalizeName(n);
-        if (dataByName[key]) return dataByName[key];
-      }
-      return null;
-    }
-
-    const fmt = (n, dec = 2) => n.toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-
-    // Metric color scales & breaks
-    const metricConfig = {
-      pdrb: {
-        title: 'PDRB Konstan 2024 (Milyar Rp)',
-        grades: [0, 50000, 150000, 300000, 600000, 1500000],
-        colors: ['#eff6ff', '#bfdbfe', '#60a5fa', '#2563eb', '#1d4ed8', '#1e3a8a'],
-        chartColor: '#2563eb',
-        format: v => `Rp ${fmt(v)} M`
-      },
-      remitansi: {
-        title: 'Remitansi 2024 (Milyar Rp)',
-        grades: [0, 1, 25, 100, 400, 1000],
-        colors: ['#ecfdf5', '#a7f3d0', '#34d399', '#059669', '#047857', '#064e3b'],
-        chartColor: '#059669',
-        format: v => `Rp ${fmt(v)} M`
-      },
-      ratio: {
-        title: 'Rasio Remitansi / PDRB (%)',
-        grades: [0, 0.005, 0.02, 0.06, 0.15, 0.30],
-        colors: ['#fffbeb', '#fde68a', '#fbbf24', '#d97706', '#b45309', '#78350f'],
-        chartColor: '#d97706',
-        format: v => `${fmt(v, 4)}%`
-      }
-    };
-
-    function getColor(val, metric) {
-      const { grades, colors } = metricConfig[metric];
-      for (let i = grades.length - 1; i >= 0; i--) {
-        if (val >= grades[i]) return colors[i];
-      }
-      return colors[0];
-    }
-
-    // Initialize Leaflet Map
-    const map = L.map('map').setView([-2.4, 118.0], 5);
- L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-  attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
-  maxZoom: 12
-}).addTo(map);
-
-    let geojsonData = null;
-    let geojsonLayer = null;
-    let chart = null;
-
-    // Hover Info Control
-    const info = L.control({ position: 'topright' });
-    info.onAdd = function () {
-      this._div = L.DomUtil.create('div', 'info-box');
-      this.update();
-      return this._div;
-    };
-    info.update = function (d) {
-      if (!d) {
-        this._div.innerHTML = '<div class="font-semibold text-slate-700">Detail Provinsi</div><div class="text-slate-500 text-xs mt-1">Arahkan kursor ke provinsi pada peta</div>';
-        return;
-      }
-      this._div.innerHTML = `
-        <div class="font-bold text-slate-900 border-b border-slate-200 pb-1 mb-1">[${d.code}] ${d.province}</div>
-        <div class="text-xs text-slate-600">PDRB 2024: <span class="font-semibold text-blue-700">Rp ${fmt(d.pdrb)} M</span></div>
-        <div class="text-xs text-slate-600">Remitansi 2024: <span class="font-semibold text-emerald-700">Rp ${fmt(d.remitansi)} M</span></div>
-        <div class="text-xs text-slate-600">Rasio/PDRB: <span class="font-semibold text-amber-700">${fmt(d.ratio, 4)}%</span></div>
-      `;
-    };
-    info.addTo(map);
-
-    // Legend Control
-    const legend = L.control({ position: 'bottomright' });
-    legend.onAdd = function () {
-      this._div = L.DomUtil.create('div', 'legend');
-      this.update('pdrb');
-      return this._div;
-    };
-    legend.update = function (metric) {
-      const { grades, colors, title } = metricConfig[metric];
-      const dec = metric === 'ratio' ? 2 : 0;
-      let html = `<div class="font-semibold mb-1 text-slate-800">${title}</div>`;
-      for (let i = 0; i < grades.length; i++) {
-        const from = fmt(grades[i], dec);
-        const to = grades[i + 1] !== undefined ? ` &ndash; ${fmt(grades[i + 1], dec)}` : '+';
-        html += `<div><i style="background:${colors[i]}"></i> ${from}${to}</div>`;
-      }
-      this._div.innerHTML = html;
-    };
-    legend.addTo(map);
-
-    function renderMap(filteredCodes, metric) {
-      if (!geojsonData) return;
-      if (geojsonLayer) map.removeLayer(geojsonLayer);
-
-      const allowed = new Set(filteredCodes);
-
-      geojsonLayer = L.geoJSON(geojsonData, {
-        style: feature => {
-          const d = matchProvince(feature.properties || {});
-          const isIncluded = d && allowed.has(d.code);
-          return {
-            fillColor: isIncluded ? getColor(d[metric], metric) : '#e2e8f0',
-            weight: 1.2,
-            opacity: 1,
-            color: '#64748b',
-            fillOpacity: isIncluded ? 0.82 : 0.25
-          };
-        },
-        onEachFeature: (feature, layer) => {
-          const d = matchProvince(feature.properties || {});
-          if (!d) return;
-          layer.on({
-            mouseover: e => {
-              const target = e.target;
-              target.setStyle({ weight: 2.5, color: '#0f172a', fillOpacity: 0.95 });
-              target.bringToFront();
-              info.update(d);
-            },
-            mouseout: e => {
-              geojsonLayer.resetStyle(e.target);
-              info.update();
-            },
-            click: e => {
-              map.fitBounds(e.target.getBounds(), { maxZoom: 7 });
-              info.update(d);
-            }
-          });
-        }
-      }).addTo(map);
-
-      if (filteredCodes.length < 38 && geojsonLayer.getBounds().isValid()) {
-        const activeBounds = L.latLngBounds([]);
-        geojsonLayer.eachLayer(l => {
-          const d = matchProvince(l.feature.properties || {});
-          if (d && allowed.has(d.code)) activeBounds.extend(l.getBounds());
-        });
-        if (activeBounds.isValid()) map.fitBounds(activeBounds, { padding: [20, 20], maxZoom: 7 });
-      } else {
-        map.setView([-2.4, 118.0], 5);
-      }
-    }
-
-    function updateDashboard() {
-      const region = document.getElementById('regionFilter').value;
-      const metric = document.getElementById('metricSelect').value;
-      const query = document.getElementById('searchInput').value.toLowerCase();
-
-      const filtered = rawData.filter(d => {
-        const matchRegion = region === 'ALL' || (region === '1' ? ['1', '2'].includes(d.code[0]) : d.code[0] === region);
-        const matchQuery = d.province.toLowerCase().includes(query) || d.code.includes(query);
-        return matchRegion && matchQuery;
-      });
-
-      const sorted = [...filtered].sort((a, b) => b[metric] - a[metric]);
-      const totalPdrb = filtered.reduce((acc, d) => acc + d.pdrb, 0);
-      const totalRem = filtered.reduce((acc, d) => acc + d.remitansi, 0);
-
-      document.getElementById('kpiPdrb').textContent = `Rp ${fmt(totalPdrb)} M`;
-      document.getElementById('kpiRemitansi').textContent = `Rp ${fmt(totalRem)} M`;
-      document.getElementById('kpiTop').textContent = sorted.length ? `${sorted[0].province}` : '-';
-      document.getElementById('kpiCount').textContent = `${filtered.length} Provinsi`;
-
-      const cfg = metricConfig[metric];
-      document.getElementById('mapTitle').textContent = `Peta Sebaran: ${cfg.title}`;
-      document.getElementById('chartTitle').textContent = `Top ${Math.min(12, sorted.length)} Provinsi (${cfg.title})`;
-      legend.update(metric);
-
-      // Update Map
-      renderMap(filtered.map(d => d.code), metric);
-
-      // Update Top 12 Chart
-      const topSlice = sorted.slice(0, 12);
-      if (chart) chart.destroy();
-      chart = new Chart(document.getElementById('mainChart'), {
-        type: 'bar',
-        data: {
-          labels: topSlice.map(d => d.province),
-          datasets: [{
-            label: cfg.title,
-            data: topSlice.map(d => d[metric]),
-            backgroundColor: cfg.chartColor,
-            borderRadius: 4
-          }]
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true } }
-        }
-      });
-
-      // Update Table
-      document.getElementById('tableBody').innerHTML = sorted.map(d => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-2.5 font-mono text-xs text-slate-500">${d.code}</td>
-          <td class="px-4 py-2.5 font-medium text-slate-800">${d.province}</td>
-          <td class="px-4 py-2.5 text-right">${fmt(d.pdrb)}</td>
-          <td class="px-4 py-2.5 text-right">${fmt(d.remitansi)}</td>
-          <td class="px-4 py-2.5 text-right">${fmt(d.ratio, 4)}%</td>
-        </tr>
-      `).join('');
-    }
-
-    // Load 38-Province Indonesia GeoJSON
-    const geojsonUrls = [
-      'https://raw.githubusercontent.com/ardian28/GeoJson-Indonesia-38-Provinsi/main/Provinsi/38%20Provinsi%20Indonesia%20-%20Provinsi.json',
-      'https://raw.githubusercontent.com/denyherianto/indonesia-geojson-topojson-maps-with-38-provinces/main/GeoJSON/indonesia-38-provinces.geojson'
-    ];
-
-    async function loadBoundary() {
-      const statusEl = document.getElementById('mapStatus');
-      for (const url of geojsonUrls) {
-        try {
-          const res = await fetch(url);
-          if (!res.ok) continue;
-          geojsonData = await res.json();
-          statusEl.textContent = '38 Provinsi Aktif';
-          statusEl.className = 'text-xs text-emerald-600 font-medium';
-          updateDashboard();
-          return;
-        } catch (err) {
-          console.warn('Fallback GeoJSON:', url, err);
-        }
-      }
-      statusEl.textContent = 'Gagal memuat batas peta (periksa koneksi)';
-      statusEl.className = 'text-xs text-red-500';
-    }
-
-    ['regionFilter', 'metricSelect'].forEach(id => document.getElementById(id).addEventListener('change', updateDashboard));
-    document.getElementById('searchInput').addEventListener('input', updateDashboard);
-
-    updateDashboard();
-    loadBoundary();
-  </script>
-</body>
-</html>
+          <tbody id="tableBody" class="divide-y divide-slate-
