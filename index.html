@@ -3,117 +3,161 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peta 3D & Dashboard PDRB & Remitansi Provinsi 2024</title>
+  <title>Peta Ekonomi & Remitansi Indonesia 2024</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <style>
-    #map { height: 520px; width: 100%; border-radius: 0.75rem; overflow: hidden; }
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    #map { height: 540px; width: 100%; border-radius: 0.75rem; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans">
+<body class="bg-[#f6f5f2] text-slate-800 antialiased">
   <div class="max-w-7xl mx-auto px-4 py-6">
-    <!-- Header -->
-    <header class="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div>
-        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">Peta 3D Sebaran PDRB & Remitansi 2024</h1>
-        <p class="text-sm text-slate-500 mt-1">Visualisasi Ekstrusi 3D 38 Provinsi Indonesia — Klik kanan + seret pada peta untuk memutar & memiringkan sudut pandang</p>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <select id="regionFilter" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm shadow-sm">
-          <option value="ALL">Semua Wilayah (38 Provinsi)</option>
-          <option value="1">Sumatera (11–21)</option>
-          <option value="3">Jawa (31–36)</option>
-          <option value="5">Bali & Nusa Tenggara (51–53)</option>
-          <option value="6">Kalimantan (61–65)</option>
-          <option value="7">Sulawesi (71–76)</option>
-          <option value="8">Maluku (81–82)</option>
-          <option value="9">Papua (91–97)</option>
-        </select>
-        <select id="metricSelect" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm shadow-sm font-medium">
-          <option value="pdrb">PDRB Konstan 2024 (Milyar Rp)</option>
-          <option value="remitansi">Remitansi 2024 (Milyar Rp)</option>
-          <option value="ratio">Rasio Remitansi / PDRB (%)</option>
-        </select>
-      </div>
-    </header>
+    <!-- Layout Utama 2 Kolom ala Diorama PDRB -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- KOLOM KIRI: Narasi, Indikator Nasional & Top 5 -->
+      <aside class="lg:col-span-4 bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 space-y-5">
+        <div>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+            Data 2024 · Harga Konstan & Remitansi
+          </span>
+          <h1 class="text-2xl font-bold text-slate-900 mt-2 tracking-tight">
+            Peta Ekonomi &amp; Remitansi Indonesia
+          </h1>
+          <p class="text-xs text-slate-600 mt-2 leading-relaxed">
+            Tinggi tiap provinsi menunjukkan besaran indikatornya: makin tinggi pilar provinsi, makin besar nilainya. 
+            <strong>Arahkan kursor</strong> untuk melihat nilai dan peringkat, <strong>klik</strong> provinsi untuk melihat rinciannya.
+          </p>
+        </div>
 
-    <!-- KPI Cards -->
-    <section class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total PDRB Konstan 2024</p>
-        <p id="kpiPdrb" class="text-xl font-bold text-blue-600 mt-1">-</p>
-      </div>
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Remitansi 2024</p>
-        <p id="kpiRemitansi" class="text-xl font-bold text-emerald-600 mt-1">-</p>
-      </div>
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Provinsi Tertinggi (Indikator)</p>
-        <p id="kpiTop" class="text-xl font-bold text-amber-600 mt-1">-</p>
-      </div>
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Cakupan Provinsi</p>
-        <p id="kpiCount" class="text-xl font-bold text-slate-800 mt-1">-</p>
-      </div>
-    </section>
+        <!-- Pemilih Indikator -->
+        <div class="pt-2 border-t border-slate-100">
+          <label for="metricSelect" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            Indikator · Tahun 2024
+          </label>
+          <select id="metricSelect" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="pdrb">PDRB Konstan 2024 (Milyar Rp)</option>
+            <option value="remitansi">Remitansi 2024 (Milyar Rp)</option>
+            <option value="ratio">Rasio Remitansi / PDRB (%)</option>
+          </select>
+        </div>
 
-    <!-- 3D Map + Top Ranking Side-by-Side -->
-    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-      <!-- 3D Map Card -->
-      <div class="lg:col-span-2 bg-white p-4 rounded-xl shadow-sm border border-slate-200 relative">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 id="mapTitle" class="text-base font-semibold text-slate-800">Peta 3D Tematik Provinsi</h2>
-          <div class="flex items-center gap-2">
-            <button id="toggle3dBtn" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition">
-              Sudut 2D Atas
-            </button>
-            <button id="resetViewBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg transition">
-              Reset Kamera
-            </button>
-            <span id="mapStatus" class="text-xs text-slate-400">Memuat 3D...</span>
+        <!-- Ringkasan Agregat Nasional -->
+        <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+          <div>
+            <p class="text-[11px] text-slate-500">Total PDRB Nasional</p>
+            <p id="natPdrb" class="text-sm font-bold text-slate-900 mt-0.5">-</p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-500">Total Remitansi</p>
+            <p id="natRemitansi" class="text-sm font-bold text-emerald-700 mt-0.5">-</p>
           </div>
         </div>
 
-        <div class="relative">
-          <div id="map"></div>
+        <!-- Top 5 Provinsi -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 id="top5Title" class="text-xs font-bold uppercase tracking-wider text-slate-700">
+              Top 5 Provinsi · PDRB 2024
+            </h2>
+            <span class="text-[11px] text-slate-400">Klik untuk fokus</span>
+          </div>
+          <ol id="top5List" class="space-y-2"></ol>
+        </div>
 
-          <!-- Floating Hover Info Card -->
-          <div id="hoverCard" class="absolute top-3 left-3 bg-white/95 backdrop-blur-sm p-3.5 rounded-lg shadow-md border border-slate-200 min-w-[225px] pointer-events-none">
-            <div class="font-semibold text-slate-700 text-sm">Detail Provinsi (3D)</div>
-            <div class="text-slate-500 text-xs mt-1">Arahkan kursor ke pilar provinsi</div>
+        <!-- Catatan Sumber -->
+        <p class="text-[11px] text-slate-400 leading-relaxed pt-3 border-t border-slate-100">
+          Sumber: Olahan data 38 provinsi (<code>trial-git.xlsx</code>). Tinggi ekstrusi pulau sebanding dengan nilai indikator terpilih.
+        </p>
+      </aside>
+
+      <!-- KOLOM KANAN: Peta Diorama 3D & Panel Rincian Provinsi -->
+      <main class="lg:col-span-8 space-y-6">
+        <!-- Kartu Peta Diorama -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-slate-800">Peta</span>
+              <span class="text-slate-300">·</span>
+              <span id="dioramaSubtitle" class="text-xs font-medium text-slate-500">Diorama · 2024 · PDRB Konstan</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="mode3dBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700 transition">
+                Diorama 3D
+              </button>
+              <button id="mode2dBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+                Peta 2D
+              </button>
+              <button id="resetCamBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+                Reset
+              </button>
+            </div>
           </div>
 
-          <!-- Floating Legend -->
-          <div id="mapLegend" class="absolute bottom-8 right-3 bg-white/95 backdrop-blur-sm p-3 rounded-lg shadow-md border border-slate-200 text-xs leading-5"></div>
-        </div>
-      </div>
+          <div class="relative">
+            <div id="map"></div>
 
-      <!-- Top 12 Bar Chart -->
-      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col">
-        <h2 id="chartTitle" class="text-base font-semibold text-slate-800 mb-3">Peringkat Provinsi</h2>
-        <div class="relative flex-1 min-h-[460px]">
-          <canvas id="mainChart"></canvas>
-        </div>
-      </div>
-    </section>
+            <!-- Tooltip Hover Provinsi -->
+            <div id="hoverTooltip" class="hidden absolute top-3 left-3 bg-white/95 backdrop-blur-sm px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200 pointer-events-none max-w-xs">
+              <p id="ttName" class="text-sm font-bold text-slate-900">-</p>
+              <p id="ttMetric" class="text-xs text-slate-600 mt-0.5">-</p>
+              <p id="ttRank" class="text-[11px] text-amber-700 font-medium mt-0.5">-</p>
+            </div>
 
-    <!-- Data Table -->
-    <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-      <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-        <h2 class="text-base font-semibold text-slate-800">Tabel Lengkap 38 Provinsi</h2>
-        <input id="searchInput" type="text" placeholder="Cari nama atau kode provinsi..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64" />
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left">
-          <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
-            <tr>
-              <th class="px-4 py-3">Kode</th>
-              <th class="px-4 py-3">Provinsi</th>
-              <th class="px-4 py-3 text-right">PDRB Konstan 2024 (Milyar Rp)</th>
-              <th class="px-4 py-3 text-right">Remitansi 2024 (Milyar Rp)</th>
-              <th class="px-4 py-3 text-right">Remitansi / PDRB (%)</th>
-            </tr>
-          </thead>
-          <tbody id="tableBody" class="divide-y divide-slate-
+            <!-- Legenda -->
+            <div id="legendBox" class="absolute bottom-7 right-3 bg-white/95 backdrop-blur-sm p-3 rounded-xl shadow-md border border-slate-200 text-[11px] leading-5"></div>
+
+            <!-- Status Memuat -->
+            <div id="loadingBadge" class="absolute bottom-3 left-3 bg-slate-900/80 text-white text-[11px] px-2.5 py-1 rounded-md">
+              Memuat batas 38 provinsi...
+            </div>
+          </div>
+        </section>
+
+        <!-- Panel Rincian Provinsi Terpilih (Drill-Down saat Klik) -->
+        <section class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-100">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Rincian Provinsi Terpilih</span>
+              <h2 id="detailTitle" class="text-lg font-bold text-slate-900 mt-0.5">Jawa Timur (Kode BPS: 35)</h2>
+            </div>
+            <span id="detailBadge" class="text-xs font-medium px-3 py-1 rounded-full bg-blue-50 text-blue-700 self-start sm:self-center">
+              Klik provinsi mana pun pada peta untuk mengganti
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+            <div class="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100">
+              <p class="text-xs text-slate-500">PDRB Konstan 2024</p>
+              <p id="detPdrb" class="text-base font-bold text-blue-800 mt-1">-</p>
+              <p id="detPdrbShare" class="text-[11px] text-blue-600 mt-0.5">-</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+              <p class="text-xs text-slate-500">Remitansi 2024</p>
+              <p id="detRem" class="text-base font-bold text-emerald-800 mt-1">-</p>
+              <p id="detRemShare" class="text-[11px] text-emerald-600 mt-0.5">-</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-amber-50/60 border border-amber-100">
+              <p class="text-xs text-slate-500">Rasio Remitansi / PDRB</p>
+              <p id="detRatio" class="text-base font-bold text-amber-800 mt-1">-</p>
+              <p id="detRankSummary" class="text-[11px] text-amber-700 mt-0.5">-</p>
+            </div>
+          </div>
+
+          <div class="mt-5 h-44">
+            <canvas id="detailChart"></canvas>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Urutan Pemanggilan Script: Data dulu, baru Logika Aplikasi -->
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
