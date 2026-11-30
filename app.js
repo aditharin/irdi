@@ -329,6 +329,9 @@ map.on('load', async () => {
   badge.textContent = 'Gagal memuat batas provinsi';
 });
 
+window.addEventListener('resize', () => map.resize());
+setTimeout(() => map.resize(), 150);
+
 // Inisialisasi Awal
 renderSidebar();
 renderLegend();
