@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard PDRB & Remitansi Provinsi 2024</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+  <div class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Header -->
+    <header class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">Dashboard PDRB & Remitansi 2024</h1>
+        <p class="text-sm text-slate-500 mt-1">Perbandingan PDRB Konstan 2024 dan Aliran Remitansi di 38 Provinsi Indonesia (Milyar Rupiah)</p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <select id="regionFilter" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm shadow-sm">
+          <option value="ALL">Semua Wilayah (38 Provinsi)</option>
+          <option value="1">Sumatera (11–21)</option>
+          <option value="3">Jawa (31–36)</option>
+          <option value="5">Bali & Nusa Tenggara (51–53)</option>
+          <option value="6">Kalimantan (61–65)</option>
+          <option value="7">Sulawesi (71–76)</option>
+          <option value="8">Maluku (81–82)</option>
+          <option value="9">Papua (91–97)</option>
+        </select>
+        <select id="metricSelect" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm shadow-sm">
+          <option value="pdrb">PDRB Konstan 2024 (Milyar Rp)</option>
+          <option value="remitansi">Remitansi 2024 (Milyar Rp)</option>
+          <option value="ratio">Rasio Remitansi / PDRB (%)</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total PDRB Konstan 2024</p>
+        <p id="kpiPdrb" class="text-2xl font-bold text-blue-600 mt-1">-</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Total Remitansi 2024</p>
+        <p id="kpiRemitansi" class="text-2xl font-bold text-emerald-600 mt-1">-</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">Provinsi Terpilih</p>
+        <p id="kpiCount" class="text-2xl font-bold text-slate-800 mt-1">-</p>
+      </div>
+    </section>
+
+    <!-- Chart Section -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-8">
+      <h2 id="chartTitle" class="text-lg font-semibold text-slate-800 mb-4">Peringkat Provinsi</h2>
+      <div class="relative h-[520px] w-full">
+        <canvas id="mainChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Data Table -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="p-4 border-b border-slate-200 flex justify-between items-center">
+        <h2 class="text-lg font-semibold text-slate-800">Tabel Data Provinsi</h2>
+        <input id="searchInput" type="text" placeholder="Cari provinsi..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
+            <tr>
+              <th class="px-4 py-3">Kode</th>
+              <th class="px-4 py-3">Provinsi</th>
+              <th class="px-4 py-3 text-right">PDRB Konstan 2024 (Milyar Rp)</th>
+              <th class="px-4 py-3 text-right">Remitansi 2024 (Milyar Rp)</th>
+              <th class="px-4 py-3 text-right">Remitansi / PDRB (%)</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const rawData = [
+      {"code":"11","province":"Aceh","pdrb":153780.49,"remitansi":86.16},
+      {"code":"12","province":"Sumatera Utara","pdrb":632534.73,"remitansi":224.92},
+      {"code":"13","province":"Sumatera Barat","pdrb":199419.96,"remitansi":26.48},
+      {"code":"14","province":"Riau","pdrb":571233.59,"remitansi":32.83},
+      {"code":"15","province":"Jambi","pdrb":176868.44,"remitansi":83.50},
+      {"code":"16","province":"Sumatera Selatan","pdrb":379119.63,"remitansi":32.97},
+      {"code":"17","province":"Bengkulu","pdrb":54454.65,"remitansi":27.32},
+      {"code":"18","province":"Lampung","pdrb":281557.23,"remitansi":480.61},
+      {"code":"19","province":"Kepulauan Bangka Belitung","pdrb":60801.88,"remitansi":0.97},
+      {"code":"21","province":"Kepulauan Riau","pdrb":209939.07,"remitansi":38.85},
+      {"code":"31","province":"DKI Jakarta","pdrb":2151198.76,"remitansi":19.16},
+      {"code":"32","province":"Jawa Barat","pdrb":1752124.20,"remitansi":1154.02},
+      {"code":"33","province":"Jawa Tengah","pdrb":1156998.88,"remitansi":1411.87},
+      {"code":"34","province":"DI Yogyakarta","pdrb":124590.45,"remitansi":13.82},
+      {"code":"35","province":"Jawa Timur","pdrb":1935810.15,"remitansi":2428.66},
+      {"code":"36","province":"Banten","pdrb":531735.25,"remitansi":76.10},
+      {"code":"51","province":"Bali","pdrb":168198.68,"remitansi":408.39},
+      {"code":"52","province":"Nusa Tenggara Barat","pdrb":109415.25,"remitansi":606.66},
+      {"code":"53","province":"Nusa Tenggara Timur","pdrb":78161.59,"remitansi":259.65},
+      {"code":"61","province":"Kalimantan Barat","pdrb":162574.47,"remitansi":144.41},
+      {"code":"62","province":"Kalimantan Tengah","pdrb":118682.32,"remitansi":0.00},
+      {"code":"63","province":"Kalimantan Selatan","pdrb":156769.94,"remitansi":9.07},
+      {"code":"64","province":"Kalimantan Timur","pdrb":570824.01,"remitansi":0.92},
+      {"code":"65","province":"Kalimantan Utara","pdrb":73134.41,"remitansi":6.97},
+      {"code":"71","province":"Sulawesi Utara","pdrb":107575.01,"remitansi":44.33},
+      {"code":"72","province":"Sulawesi Tengah","pdrb":212281.54,"remitansi":8.26},
+      {"code":"73","province":"Sulawesi Selatan","pdrb":396141.74,"remitansi":237.35},
+      {"code":"74","province":"Sulawesi Tenggara","pdrb":113989.49,"remitansi":23.43},
+      {"code":"75","province":"Gorontalo","pdrb":32951.94,"remitansi":0.00},
+      {"code":"76","province":"Sulawesi Barat","pdrb":37087.42,"remitansi":22.82},
+      {"code":"81","province":"Maluku","pdrb":37210.06,"remitansi":3.00},
+      {"code":"82","province":"Maluku Utara","pdrb":55740.95,"remitansi":0.00},
+      {"code":"91","province":"Papua Barat","pdrb":49486.23,"remitansi":0.00},
+      {"code":"92","province":"Papua Barat Daya","pdrb":24873.72,"remitansi":0.10},
+      {"code":"94","province":"Papua","pdrb":51587.16,"remitansi":0.00},
+      {"code":"95","province":"Papua Selatan","pdrb":19061.51,"remitansi":0.00},
+      {"code":"96","province":"Papua Tengah","pdrb":105472.48,"remitansi":0.00},
+      {"code":"97","province":"Papua Pegunungan","pdrb":13798.74,"remitansi":0.00}
+    ].map(d => ({ ...d, ratio: d.pdrb > 0 ? (d.remitansi / d.pdrb) * 100 : 0 }));
+
+    const fmt = (n, dec = 2) => n.toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    let chart;
+
+    function updateDashboard() {
+      const region = document.getElementById('regionFilter').value;
+      const metric = document.getElementById('metricSelect').value;
+      const query = document.getElementById('searchInput').value.toLowerCase();
+
+      const filtered = rawData.filter(d => {
+        const matchRegion = region === 'ALL' || (region === '1' ? ['1','2'].includes(d.code[0]) : d.code[0] === region);
+        const matchQuery = d.province.toLowerCase().includes(query) || d.code.includes(query);
+        return matchRegion && matchQuery;
+      });
+
+      const totalPdrb = filtered.reduce((acc, d) => acc + d.pdrb, 0);
+      const totalRem = filtered.reduce((acc, d) => acc + d.remitansi, 0);
+
+      document.getElementById('kpiPdrb').textContent = `Rp ${fmt(totalPdrb)} M`;
+      document.getElementById('kpiRemitansi').textContent = `Rp ${fmt(totalRem)} M`;
+      document.getElementById('kpiCount').textContent = `${filtered.length} Provinsi`;
+
+      const sorted = [...filtered].sort((a, b) => b[metric] - a[metric]);
+      const labels = sorted.map(d => d.province);
+      const values = sorted.map(d => d[metric]);
+
+      const titles = {
+        pdrb: 'PDRB Konstan 2024 per Provinsi (Milyar Rupiah)',
+        remitansi: 'Remitansi 2024 per Provinsi (Milyar Rupiah)',
+        ratio: 'Kontribusi Remitansi terhadap PDRB 2024 (%)'
+      };
+      const colors = { pdrb: '#2563eb', remitansi: '#059669', ratio: '#d97706' };
+
+      document.getElementById('chartTitle').textContent = titles[metric];
+
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById('mainChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: titles[metric],
+            data: values,
+            backgroundColor: colors[metric],
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+
+      document.getElementById('tableBody').innerHTML = sorted.map(d => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-mono text-xs text-slate-500">${d.code}</td>
+          <td class="px-4 py-2.5 font-medium text-slate-800">${d.province}</td>
+          <td class="px-4 py-2.5 text-right">${fmt(d.pdrb)}</td>
+          <td class="px-4 py-2.5 text-right">${fmt(d.remitansi)}</td>
+          <td class="px-4 py-2.5 text-right">${fmt(d.ratio, 4)}%</td>
+        </tr>
+      `).join('');
+    }
+
+    ['regionFilter', 'metricSelect'].forEach(id => document.getElementById(id).addEventListener('change', updateDashboard));
+    document.getElementById('searchInput').addEventListener('input', updateDashboard);
+    updateDashboard();
+  </script>
+</body>
+</html>
